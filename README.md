@@ -2,12 +2,18 @@
 
 Full-stack job application tracker & resume skill-gap matcher built with **Next.js + TypeScript**, **FastAPI**, **PostgreSQL** (`psycopg` + SQLite local fallback), and optional **MongoDB** (`pymongo`) for raw job posting documents.
 
-## Highlights
+## Interface & Output Demo
 
-- **Resume Upload & Parsing:** Upload `.pdf`, `.txt`, or `.md` resumes (`pypdf`) and extract technical skills automatically.
-- **Background Matching:** Uses FastAPI `BackgroundTasks` to match your resume against saved job postings asynchronously and generate actionable skill-gap feedback.
-- **Application Funnel & Analytics:** Track `saved`, `applied`, `interview`, `offer`, and `rejected` statuses alongside average match score and top missing skills.
-- **PostgreSQL + Optional MongoDB:** Relational tables via SQLAlchemy 2.0 (`DATABASE_URL`) and raw job posting persistence to MongoDB when `MONGODB_URI` is configured.
+![JobMatch Application Tracker & Skill Gap Dashboard](docs/screenshots/dashboard.png)
+
+*Shown above: Parsed resume skills (`vinit_resume.txt`), application funnel summary (`Saved Jobs`, `Avg Match: 66.7%`, `Applied`, `Interviews`), per-application matched vs. missing skill chips (`✓ Python`, `✓ FastAPI`, `Missing: PostgreSQL`, `Missing: Docker`), actionable gap feedback, and aggregated `Top Missing Skills`.*
+
+## Key Engineering Highlights
+
+- **Resume Upload & Skill Extraction:** Accepts `.pdf`, `.txt`, and `.md` resumes (`pypdf`) and parses normalized technical skills automatically.
+- **Asynchronous Background Matching (`BackgroundTasks`):** Computes skill overlap, match percentage, missing skill tags, and priority gap feedback in FastAPI background workers whenever a resume is uploaded or a new posting is saved.
+- **Application Funnel & Gap Analytics:** Tracks `saved`, `applied`, `interview`, `offer`, and `rejected` statuses alongside average match score and top missing skills across active targets.
+- **Polyglot Persistence (`PostgreSQL + MongoDB`):** Relational tracking via SQLAlchemy 2.0 (`DATABASE_URL`) with optional raw posting archiving to MongoDB (`MONGODB_URI`).
 
 ## Quickstart
 
@@ -25,3 +31,11 @@ cd web
 npm.cmd install
 npm.cmd run dev
 ```
+
+## Core API Endpoints
+
+- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me` — JWT authentication
+- `POST /api/v1/resumes/upload`, `GET /api/v1/resumes/latest` — Upload resume & inspect extracted skills
+- `GET /api/v1/jobs`, `POST /api/v1/jobs` — List and save job postings with background resume matching
+- `PATCH /api/v1/jobs/{job_id}/status` — Update application pipeline status (`saved`, `applied`, `interview`, `offer`, `rejected`)
+- `GET /api/v1/analytics/summary` — Funnel breakdown, average match score, and top missing skills
