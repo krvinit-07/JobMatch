@@ -6,7 +6,7 @@ Full-stack job application tracker & resume skill-gap matcher built with **Next.
 
 ![JobMatch Application Tracker & Skill Gap Dashboard](docs/screenshots/dashboard.png)
 
-*Shown above: Parsed resume skills (`vinit_resume.txt`), application funnel summary (`Saved Jobs`, `Avg Match: 66.7%`, `Applied`, `Interviews`), per-application matched vs. missing skill chips (`✓ Python`, `✓ FastAPI`, `Missing: PostgreSQL`, `Missing: Docker`), actionable gap feedback, and aggregated `Top Missing Skills`.*
+*Shown above: Parsed resume skills (`vinit_resume.txt`), application funnel summary (`Saved Jobs`, `Avg Match: 66.7%`, `Applied`, `Interviews`), circular match score rings, per-application matched vs. missing skill chips (`✓ Python`, `✓ FastAPI`, `Missing: PostgreSQL`, `Missing: Docker`), actionable gap feedback, and the `Top Skill Gaps Across Funnel` chart.*
 
 ## Key Engineering Highlights
 

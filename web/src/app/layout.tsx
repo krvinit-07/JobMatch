@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "JobMatch — Application Tracker & Resume Matcher",
+  title: "JobMatch — Career Pipeline & Resume Skill Matcher",
   description:
-    "Track job applications, upload resumes, and analyze skill gaps powered by Next.js, TypeScript, FastAPI, PostgreSQL, and MongoDB.",
+    "ATS-style application funnel, resume skill parsing, and asynchronous skill-gap analytics.",
 };
 
 export default function RootLayout({

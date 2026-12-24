@@ -12,6 +12,33 @@ import type {
 
 const TOKEN_KEY = "jobmatch_web_jwt";
 
+function MatchRing({ score }: { score: number }) {
+  const clamped = Math.max(0, Math.min(100, score));
+  const r = 21;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (clamped / 100) * circ;
+  const stroke = clamped >= 70 ? "#059669" : clamped >= 40 ? "#2563eb" : "#e11d48";
+  return (
+    <div className="jm-ring">
+      <svg width="54" height="54" viewBox="0 0 54 54">
+        <circle cx="27" cy="27" r={r} fill="none" stroke="#e2e8f0" strokeWidth="5" />
+        <circle
+          cx="27"
+          cy="27"
+          r={r}
+          fill="none"
+          stroke={stroke}
+          strokeWidth="5"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="jm-ring-text">{Math.round(clamped)}%</span>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const [jwt, setJwt] = useState<string | null>(null);
   const [user, setUser] = useState<AppUser | null>(null);
@@ -26,6 +53,10 @@ export default function HomePage() {
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Pipeline UI controls
+  const [statusFilter, setStatusFilter] = useState<"all" | ApplicationStatus>("all");
+  const [showAddJob, setShowAddJob] = useState(false);
 
   const [company, setCompany] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
@@ -105,7 +136,6 @@ export default function HomePage() {
     if (!file || !jwt) return;
     await runAction(async () => {
       await api.uploadResume(jwt, file);
-      // Background task runs shortly after upload; poll once after a brief pause
       await refreshAll(jwt);
       setTimeout(() => {
         refreshAll(jwt).catch(() => undefined);
@@ -128,6 +158,7 @@ export default function HomePage() {
       setRoleTitle("");
       setSourceUrl("");
       setRawPosting("");
+      setShowAddJob(false);
       await refreshAll(jwt);
       setTimeout(() => {
         refreshAll(jwt).catch(() => undefined);
@@ -135,57 +166,75 @@ export default function HomePage() {
     });
   }
 
-  return (
-    <>
-      <header className="topbar">
-        <div className="brand">
-          Job<span>Match</span>
-        </div>
-        {user && (
-          <div className="row">
-            <span className="muted">{user.full_name}</span>
-            <button type="button" className="btn btn-secondary" onClick={handleLogout}>
-              Sign out
-            </button>
+  if (!user) {
+    return (
+      <div className="jm-auth-wrap">
+        <div className="jm-auth-left">
+          <div className="jm-chip blue" style={{ width: "fit-content" }}>
+            ATS Pipeline · Resume Skill Matcher
           </div>
-        )}
-      </header>
+          <h1 style={{ fontSize: "2.25rem", margin: "18px 0 10px", lineHeight: 1.15 }}>
+            JobMatch
+          </h1>
+          <p style={{ color: "#cbd5e1", maxWidth: 420, fontSize: "1.02rem" }}>
+            Upload your resume once, save target roles, and see exact skill-gap telemetry computed
+            asynchronously via FastAPI background workers.
+          </p>
+          <div className="jm-auth-sample">
+            <div style={{ fontSize: "0.78rem", color: "#93c5fd", fontWeight: 700 }}>
+              SAMPLE SKILL-GAP AUDIT
+            </div>
+            <div style={{ fontWeight: 700, marginTop: 6 }}>
+              Full-Stack Developer Intern · 67% Match
+            </div>
+            <div className="jm-chips" style={{ marginTop: 10 }}>
+              <span className="jm-chip ok">✓ Python</span>
+              <span className="jm-chip ok">✓ FastAPI</span>
+              <span className="jm-chip ok">✓ React</span>
+              <span className="jm-chip miss">Missing: Docker</span>
+            </div>
+          </div>
+        </div>
 
-      <main className="container">
-        {error && <div className="error-banner">{error}</div>}
-
-        {!user ? (
-          <section className="auth-card">
-            <h2>{authMode === "login" ? "Sign In" : "Create Account"}</h2>
-            <p className="muted">
-              Upload your resume, save job postings, and inspect skill gaps automatically.
+        <div className="jm-auth-right">
+          <section className="jm-auth-card">
+            <h2 style={{ margin: "0 0 6px" }}>
+              {authMode === "login" ? "Sign in to Workspace" : "Create JobMatch Account"}
+            </h2>
+            <p className="jm-muted" style={{ marginTop: 0, marginBottom: 20 }}>
+              Organize applications and benchmark your resume against job postings.
             </p>
+            {error && <div className="jm-error">{error}</div>}
             <form onSubmit={handleAuth}>
               {authMode === "register" && (
-                <div className="field">
+                <div className="jm-field">
                   <label htmlFor="full-name">Full name</label>
                   <input
                     id="full-name"
+                    className="jm-input"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Vinit Kumar"
                   />
                 </div>
               )}
-              <div className="field">
+              <div className="jm-field">
                 <label htmlFor="email">Email</label>
                 <input
                   id="email"
+                  className="jm-input"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
-              <div className="field">
+              <div className="jm-field">
                 <label htmlFor="password">Password</label>
                 <input
                   id="password"
+                  className="jm-input"
                   type="password"
                   required
                   minLength={6}
@@ -193,13 +242,13 @@ export default function HomePage() {
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
-              <div className="row">
-                <button type="submit" className="btn" disabled={authLoading}>
+              <div className="jm-flex" style={{ marginTop: 8 }}>
+                <button type="submit" className="jm-btn" disabled={authLoading}>
                   {authLoading ? "Please wait..." : authMode === "login" ? "Sign In" : "Register"}
                 </button>
                 <button
                   type="button"
-                  className="btn btn-secondary"
+                  className="jm-btn jm-btn-outline"
                   onClick={() => setAuthMode((m) => (m === "login" ? "register" : "login"))}
                 >
                   {authMode === "login" ? "Create account" : "Back to sign in"}
@@ -207,190 +256,272 @@ export default function HomePage() {
               </div>
             </form>
           </section>
-        ) : (
-          <>
+        </div>
+      </div>
+    );
+  }
+
+  const filteredJobs =
+    statusFilter === "all" ? jobs : jobs.filter((j) => j.status === statusFilter);
+  const maxMissingCount =
+    analytics && analytics.top_missing_skills.length > 0
+      ? Math.max(...analytics.top_missing_skills.map((x) => x.count))
+      : 1;
+
+  return (
+    <>
+      <header className="jm-topbar">
+        <div className="jm-brand">
+          <div className="jm-brand-badge">JM</div>
+          <span>JobMatch</span>
+        </div>
+
+        <div className="jm-filter-pills">
+          {(["all", "saved", "applied", "interview", "offer", "rejected"] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              className={`jm-filter-btn ${statusFilter === st ? "active" : ""}`}
+              onClick={() => setStatusFilter(st)}
+            >
+              {st === "all" ? `All (${jobs.length})` : st[0].toUpperCase() + st.slice(1)}
+            </button>
+          ))}
+        </div>
+
+        <div className="jm-flex">
+          <button
+            type="button"
+            className="jm-btn jm-btn-sm"
+            onClick={() => setShowAddJob((v) => !v)}
+          >
+            {showAddJob ? "Close Form" : "+ Track Job"}
+          </button>
+          <span className="jm-muted">{user.full_name}</span>
+          <button type="button" className="jm-btn jm-btn-outline jm-btn-sm" onClick={handleLogout}>
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <main className="jm-container">
+        {error && <div className="jm-error">{error}</div>}
+
+        {showAddJob && (
+          <div className="jm-card" style={{ marginBottom: 20 }}>
+            <h3 style={{ marginTop: 0 }}>Save New Job Posting</h3>
+            <form onSubmit={handleAddJob}>
+              <div className="jm-flex">
+                <div className="jm-field" style={{ flex: 1, minWidth: 180 }}>
+                  <label htmlFor="j-comp">Company</label>
+                  <input
+                    id="j-comp"
+                    className="jm-input"
+                    required
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                  />
+                </div>
+                <div className="jm-field" style={{ flex: 1, minWidth: 180 }}>
+                  <label htmlFor="j-role">Role title</label>
+                  <input
+                    id="j-role"
+                    className="jm-input"
+                    required
+                    value={roleTitle}
+                    onChange={(e) => setRoleTitle(e.target.value)}
+                  />
+                </div>
+                <div className="jm-field" style={{ flex: 1, minWidth: 180 }}>
+                  <label htmlFor="j-url">Job link (optional)</label>
+                  <input
+                    id="j-url"
+                    className="jm-input"
+                    value={sourceUrl}
+                    onChange={(e) => setSourceUrl(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="jm-field">
+                <label htmlFor="j-raw">Raw job description</label>
+                <textarea
+                  id="j-raw"
+                  className="jm-input"
+                  rows={3}
+                  required
+                  value={rawPosting}
+                  onChange={(e) => setRawPosting(e.target.value)}
+                  placeholder="Paste job requirements (e.g. Python, FastAPI, PostgreSQL, React, Docker...)"
+                />
+              </div>
+              <button type="submit" className="jm-btn" disabled={busy}>
+                Save &amp; Run Matcher
+              </button>
+            </form>
+          </div>
+        )}
+
+        <div className="jm-overview-grid">
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
             {analytics && (
-              <div className="stats-row">
-                <div className="stat-box">
-                  <div className="muted">Saved Jobs</div>
-                  <div className="num">{analytics.total_jobs}</div>
+              <div className="jm-kpis">
+                <div className="jm-kpi">
+                  <div className="jm-kpi-label">Saved Jobs</div>
+                  <div className="jm-kpi-val">{analytics.total_jobs}</div>
                 </div>
-                <div className="stat-box">
-                  <div className="muted">Avg Match</div>
-                  <div className="num">{analytics.average_match_score}%</div>
+                <div className="jm-kpi">
+                  <div className="jm-kpi-label">Avg Match</div>
+                  <div className="jm-kpi-val" style={{ color: "var(--cobalt)" }}>
+                    {analytics.average_match_score}%
+                  </div>
                 </div>
-                <div className="stat-box">
-                  <div className="muted">Applied</div>
-                  <div className="num">{analytics.status_counts.applied ?? 0}</div>
+                <div className="jm-kpi">
+                  <div className="jm-kpi-label">Applied</div>
+                  <div className="jm-kpi-val">{analytics.status_counts.applied ?? 0}</div>
                 </div>
-                <div className="stat-box">
-                  <div className="muted">Interviews</div>
-                  <div className="num">{analytics.status_counts.interview ?? 0}</div>
+                <div className="jm-kpi">
+                  <div className="jm-kpi-label">Interviews</div>
+                  <div className="jm-kpi-val" style={{ color: "var(--emerald)" }}>
+                    {analytics.status_counts.interview ?? 0}
+                  </div>
                 </div>
               </div>
             )}
 
-            <div className="grid-layout">
-              <aside>
-                <div className="card">
-                  <h2>Resume (.pdf / .txt)</h2>
+            <div className="jm-card" style={{ flex: 1 }}>
+              <div className="jm-flex" style={{ justifyContent: "space-between", marginBottom: 10 }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "1rem" }}>Active Resume Profile</h3>
+                  <div className="jm-muted">
+                    {resume ? resume.filename : "Upload a .pdf, .txt, or .md resume"}
+                  </div>
+                </div>
+                <label className="jm-btn jm-btn-outline jm-btn-sm" style={{ cursor: "pointer" }}>
+                  Upload Resume
                   <input
                     type="file"
                     accept=".pdf,.txt,.md"
                     disabled={busy}
                     onChange={handleResumeUpload}
+                    style={{ display: "none" }}
                   />
-                  {resume ? (
-                    <div style={{ marginTop: 14 }}>
-                      <div>
-                        <strong>{resume.filename}</strong>
-                      </div>
-                      <div className="chips">
-                        {resume.extracted_skills.map((s) => (
-                          <span key={s} className="chip ok">
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="muted" style={{ marginTop: 10 }}>
-                      Upload a resume to extract skills and match saved jobs.
-                    </p>
-                  )}
+                </label>
+              </div>
+              {resume ? (
+                <div className="jm-chips">
+                  {resume.extracted_skills.map((s) => (
+                    <span key={s} className="jm-chip blue">
+                      {s}
+                    </span>
+                  ))}
                 </div>
+              ) : (
+                <p className="jm-muted" style={{ margin: 0 }}>
+                  Extracted skills will appear here and trigger background re-matching.
+                </p>
+              )}
+            </div>
+          </div>
 
-                <div className="card">
-                  <h3>Save Job Posting</h3>
-                  <form onSubmit={handleAddJob}>
-                    <div className="field">
-                      <label htmlFor="j-comp">Company</label>
-                      <input
-                        id="j-comp"
-                        required
-                        value={company}
-                        onChange={(e) => setCompany(e.target.value)}
-                      />
+          <div className="jm-card">
+            <h3 style={{ margin: "0 0 4px", fontSize: "1rem" }}>Top Skill Gaps Across Funnel</h3>
+            <p className="jm-muted" style={{ marginTop: 0, marginBottom: 14 }}>
+              Most frequently requested skills missing from your current resume.
+            </p>
+            {!analytics || analytics.top_missing_skills.length === 0 ? (
+              <p className="jm-muted">No missing skill gaps detected yet.</p>
+            ) : (
+              analytics.top_missing_skills.map((item) => {
+                const pct = Math.round((item.count / maxMissingCount) * 100);
+                return (
+                  <div key={item.skill} className="jm-bar-row">
+                    <div className="jm-flex" style={{ justifyContent: "space-between" }}>
+                      <strong style={{ fontSize: "0.86rem" }}>{item.skill}</strong>
+                      <span className="mono jm-muted" style={{ fontSize: "0.78rem" }}>
+                        {item.count} {item.count === 1 ? "role" : "roles"}
+                      </span>
                     </div>
-                    <div className="field">
-                      <label htmlFor="j-role">Role title</label>
-                      <input
-                        id="j-role"
-                        required
-                        value={roleTitle}
-                        onChange={(e) => setRoleTitle(e.target.value)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="j-url">Job link (optional)</label>
-                      <input
-                        id="j-url"
-                        value={sourceUrl}
-                        onChange={(e) => setSourceUrl(e.target.value)}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="j-raw">Raw job description</label>
-                      <textarea
-                        id="j-raw"
-                        rows={4}
-                        required
-                        value={rawPosting}
-                        onChange={(e) => setRawPosting(e.target.value)}
-                        placeholder="Paste job requirements (e.g. Python, FastAPI, PostgreSQL, React, Docker...)"
-                      />
-                    </div>
-                    <button type="submit" className="btn" disabled={busy}>
-                      Save &amp; Match
-                    </button>
-                  </form>
-                </div>
-
-                {analytics && analytics.top_missing_skills.length > 0 && (
-                  <div className="card">
-                    <h3>Top Missing Skills</h3>
-                    <div className="chips">
-                      {analytics.top_missing_skills.map((item) => (
-                        <span key={item.skill} className="chip miss">
-                          {item.skill} ({item.count})
-                        </span>
-                      ))}
+                    <div className="jm-bar-track">
+                      <div className="jm-bar-fill" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
-                )}
-              </aside>
+                );
+              })
+            )}
+          </div>
+        </div>
 
-              <section>
-                <div className="card">
-                  <h2>Tracked Applications ({jobs.length})</h2>
-                  {jobs.length === 0 ? (
-                    <p className="muted">No saved job postings yet.</p>
-                  ) : (
-                    jobs.map((job) => (
-                      <div key={job.id} className="job-card">
-                        <div className="row" style={{ justifyContent: "space-between" }}>
-                          <div>
-                            <strong>{job.role_title}</strong> · {job.company}
-                            <div className="muted">
-                              Match: <strong>{job.match_score}%</strong> ({job.match_status})
-                            </div>
-                          </div>
-                          {jwt && (
-                            <select
-                              aria-label={`Status for ${job.company}`}
-                              value={job.status}
-                              onChange={(e) =>
-                                runAction(async () => {
-                                  await api.updateJobStatus(
-                                    jwt,
-                                    job.id,
-                                    e.target.value as ApplicationStatus,
-                                  );
-                                  await refreshAll(jwt);
-                                })
-                              }
-                              style={{
-                                background: "var(--bg)",
-                                color: "var(--text)",
-                                border: "1px solid var(--border)",
-                                borderRadius: 6,
-                                padding: "6px 10px",
-                              }}
-                            >
-                              <option value="saved">Saved</option>
-                              <option value="applied">Applied</option>
-                              <option value="interview">Interview</option>
-                              <option value="offer">Offer</option>
-                              <option value="rejected">Rejected</option>
-                            </select>
-                          )}
-                        </div>
+        <div className="jm-flex" style={{ justifyContent: "space-between", marginBottom: 14 }}>
+          <h2 style={{ margin: 0, fontSize: "1.12rem" }}>
+            Tracked Applications ({filteredJobs.length})
+          </h2>
+          <span className="jm-muted">Async FastAPI + PostgreSQL pipeline</span>
+        </div>
 
-                        <div className="chips">
-                          {job.matched_skills.map((s) => (
-                            <span key={`m-${s}`} className="chip ok">
-                              ✓ {s}
-                            </span>
-                          ))}
-                          {job.missing_skills.map((s) => (
-                            <span key={`x-${s}`} className="chip miss">
-                              Missing: {s}
-                            </span>
-                          ))}
-                        </div>
-
-                        {job.feedback && (
-                          <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>
-                            {job.feedback}
-                          </p>
-                        )}
+        {filteredJobs.length === 0 ? (
+          <div className="jm-card">
+            <p className="jm-muted" style={{ margin: 0 }}>
+              No applications match this filter. Click <strong>+ Track Job</strong> to add one.
+            </p>
+          </div>
+        ) : (
+          <div className="jm-jobs-grid">
+            {filteredJobs.map((job) => (
+              <article key={job.id} className={`jm-job-card status-${job.status}`}>
+                <div className="jm-flex" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <div className="jm-flex" style={{ gap: 14 }}>
+                    <MatchRing score={job.match_score} />
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: "1.02rem" }}>{job.role_title}</div>
+                      <div className="jm-muted">
+                        {job.company} · <span className="mono">{job.match_status}</span>
                       </div>
-                    ))
+                    </div>
+                  </div>
+
+                  {jwt && (
+                    <select
+                      aria-label={`Status for ${job.company}`}
+                      className="jm-input"
+                      style={{ padding: "5px 9px", fontSize: "0.82rem" }}
+                      value={job.status}
+                      onChange={(e) =>
+                        runAction(async () => {
+                          await api.updateJobStatus(
+                            jwt,
+                            job.id,
+                            e.target.value as ApplicationStatus,
+                          );
+                          await refreshAll(jwt);
+                        })
+                      }
+                    >
+                      <option value="saved">Saved</option>
+                      <option value="applied">Applied</option>
+                      <option value="interview">Interview</option>
+                      <option value="offer">Offer</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
                   )}
                 </div>
-              </section>
-            </div>
-          </>
+
+                <div className="jm-chips">
+                  {job.matched_skills.map((s) => (
+                    <span key={`m-${s}`} className="jm-chip ok">
+                      ✓ {s}
+                    </span>
+                  ))}
+                  {job.missing_skills.map((s) => (
+                    <span key={`x-${s}`} className="jm-chip miss">
+                      Missing: {s}
+                    </span>
+                  ))}
+                </div>
+
+                {job.feedback && <div className="jm-feedback">{job.feedback}</div>}
+              </article>
+            ))}
+          </div>
         )}
       </main>
     </>
